@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root{--navy:#1F2E4A;--amber:#C8893A;--burg:#7A1F2B;--bg:#F4F1EC;--surface:#fcfcfb;--line:#E2DED6;--ink:#0b0b0b;--ink2:#52514e;--muted:#8A9097;
 --s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#e87ba4}
@@ -81,16 +83,55 @@ header{padding-bottom:0}
 body.dash nav{display:none !important}
 body.dash .menu-btn{display:none !important}
 @media (max-width:900px){.wrap{flex-direction:column}nav{width:100%;position:static;max-height:none;display:none}nav.open{display:block}.menu-btn{display:inline-block;margin-top:10px;background:#fff;color:var(--navy);border:0;border-radius:6px;padding:6px 12px;font:inherit}main{padding:14px}.grid2{grid-template-columns:1fr}}
+
+/* ---------- 스크린샷 모드 ---------- */
+header{position:relative}
+.shot-btn{position:absolute;top:16px;right:24px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:13px;font-weight:500;padding:7px 14px;border-radius:8px;cursor:pointer}
+.shot-btn:hover{background:rgba(255,255,255,.2)}
+.shotbar{display:none;position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.08);padding:8px 16px;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+body.capturing .shotbar{display:none !important}
+.shotbar select,.shotbar button{font:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:6px;background:#fff;padding:5px 9px;cursor:pointer;color:var(--ink)}
+.shotbar button.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.shotbar .st{font-size:12px;color:var(--ink2);min-width:0}
+body.shot .shotbar{display:flex}
+body.shot header,body.shot nav{display:none !important}
+body.shot .wrap{display:block}
+body.shot main{width:1200px;max-width:none;margin:0 auto;padding:24px 28px 32px;background:var(--bg)}
+body.shot .shot-title{display:flex}
+.shot-title{display:none;justify-content:space-between;align-items:center;background:var(--navy);color:#fff;border-radius:10px;padding:12px 18px;margin-bottom:14px}
+.shot-title b{font-size:15px}.shot-title span{font-size:12px;color:#C9D3E3}
+body.shot .tw{overflow:visible}
+body.shot th{white-space:normal}
+body.shot table{font-size:11.5px}
+body.shot .subtabs{display:none}
+.modal{position:fixed;inset:0;background:rgba(15,20,30,.6);z-index:60;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 16px}
+.modal .box{background:#fff;border-radius:12px;max-width:980px;width:100%;padding:18px 20px}
+.modal .box h3{margin:0 0 6px;color:var(--navy)}
+.modal .box p{margin:4px 0 10px;font-size:13px;color:var(--ink2)}
+.modal .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.modal .gal a{display:block;border:1px solid var(--line);border-radius:6px;overflow:hidden;text-decoration:none;color:var(--ink);font-size:12px}
+.modal .gal img{width:100%;height:150px;object-fit:cover;object-position:top;display:block}
+.modal .gal span{display:block;padding:5px 8px}
+.modal .one img{width:100%;border:1px solid var(--line);border-radius:6px}
+.modal .acts{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}
+.modal .acts a,.modal .acts button{font:inherit;font-size:13px;padding:7px 14px;border-radius:7px;border:1px solid var(--navy);background:var(--navy);color:#fff;text-decoration:none;cursor:pointer}
+.modal .acts button.sec{background:#fff;color:var(--navy)}
 </style>
 </head>
 <body>
 <header>
+  <button class="shot-btn" id="shotBtn" title="모든 내용을 한 장에 담는 화면으로 바꾸고 Step별 이미지를 저장합니다">📷 스크린샷 모드</button>
   <h1>세종 남성화장품 매장 머천다이징 기획 대시보드</h1>
   <div class="sub">세종시 나성동 · 20평 가두점 · 18~35세 남성 · 2026년 12월 기획 (Step 1~17, 기획서 PDF와 같은 내용)</div>
   <div class="kpis" id="kpis"></div>
   <div class="toptabs" id="toptabs"><button data-t="doc">📄 기획서 (Step 1~14)</button><button data-t="dash">📊 연간 계획 대시보드 (Step 15~17)</button></div>
   <button class="menu-btn" onclick="document.querySelector('nav').classList.toggle('open')">☰ Step 목록</button>
 </header>
+<div class="shotbar" id="shotbar">
+  <button id="sPrev" title="이전 Step">◀</button><select id="sSel"></select><button id="sNext" title="다음 Step">▶</button>
+  <button class="pri" id="sOne">이 Step 이미지 저장</button><button class="pri" id="sAll">전체 Step 이미지 저장</button>
+  <button id="sExit">✕ 모드 끄기</button><span class="st" id="sStat"></span>
+</div>
 <div class="wrap">
   <nav id="nav"></nav>
   <main id="main"></main>
@@ -128,11 +169,13 @@ function show(id){
   document.querySelectorAll('#toptabs button').forEach(b=>b.classList.toggle('on',(b.dataset.t==='dash')===s.dash));
   if(s.dash)lastDash=s.id;else lastDoc=s.id;
   killCharts();
-  let h=s.dash?`<div class="subtabs">${STEPS.filter(x=>x.dash).map(x=>`<button data-id="${x.id}" class="${x.id===s.id?'on':''}"><b>Step ${x.num}</b>${x.title}</button>`).join('')}</div>`:'';
+  let h=`<div class="shot-title"><b>세종 남성화장품 매장 MD 기획 · Step ${s.num}. ${s.title}</b><span>세종시 나성동 · 20평 · 18~35세 남성 · 2026년 12월</span></div>`;
+  h+=s.dash?`<div class="subtabs">${STEPS.filter(x=>x.dash).map(x=>`<button data-id="${x.id}" class="${x.id===s.id?'on':''}"><b>Step ${x.num}</b>${x.title}</button>`).join('')}</div>`:'';
   h+=`<div class="card"><div class="step-h"><span class="tag">Step ${s.num}</span><h2>${s.title}</h2></div>${s.summary?`<div class="summary"><b>한 줄 요약</b> ${s.summary}</div>`:''}</div>`;
-  if(s.dash){h+=`<div class="card" id="dash"></div><div class="card"><details class="orig"><summary>기획서 원문 보기 (글과 표)</summary><div class="doc">${s.html}</div></details></div>`}
+  if(s.dash){h+=`<div class="card" id="dash"></div><div class="card"><details class="orig" ${SHOT?'open':''}><summary>기획서 원문 보기 (글과 표)</summary><div class="doc">${s.html}</div></details></div>`}
   else h+=`<div class="card doc">${s.html}</div>`;
   $('#main').innerHTML=h;window.scrollTo(0,0);
+  if($('#sSel'))$('#sSel').value=s.id;
   if(s.num==='15')dash15();if(s.num==='16')dash16();if(s.num==='17')dash17();
 }
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
@@ -227,6 +270,37 @@ function dash17(){
   $('#reset17').addEventListener('click',()=>{m=1.4;$('#r17').value=1.4;draw()});
   bindSeg('p17',v=>{per=v;draw()});draw();
 }
+
+// ---------- 스크린샷 모드 ----------
+var SHOT=false;
+$('#sSel').innerHTML=STEPS.map(x=>`<option value="${x.id}">Step ${x.num}. ${x.title}</option>`).join('');
+function setShot(on){SHOT=on;document.body.classList.toggle('shot',on);if(window.Chart)Chart.defaults.animation=on?false:{};show(location.hash.slice(1)||STEPS[0].id)}
+$('#shotBtn').addEventListener('click',()=>setShot(true));
+$('#sExit').addEventListener('click',()=>setShot(false));
+$('#sSel').addEventListener('change',e=>{location.hash=e.target.value});
+const curIdx=()=>Math.max(0,STEPS.findIndex(x=>x.id===(location.hash.slice(1)||STEPS[0].id)));
+$('#sPrev').addEventListener('click',()=>{location.hash=STEPS[Math.max(0,curIdx()-1)].id});
+$('#sNext').addEventListener('click',()=>{location.hash=STEPS[Math.min(STEPS.length-1,curIdx()+1)].id});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fileName=s=>`STEP${s.num.split('~').map(n=>n.padStart(2,'0')).join('-')}_${s.title.replace(/[\\/:*?"<>|() ,·&=]+/g,'_').replace(/^_|_$/g,'')}.png`;
+async function capture(){if(!window.html2canvas)throw new Error('캡처 라이브러리를 불러오지 못했습니다');
+  await document.fonts.ready;await sleep(250);
+  const c=await html2canvas($('#main'),{scale:2,backgroundColor:'#F4F1EC',useCORS:true,logging:false,windowWidth:1260});
+  return await new Promise(r=>c.toBlob(r,'image/png'));}
+function modal(inner){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box">${inner}<div class="acts"><button class="sec" data-close>닫기</button></div></div>`;
+  m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close'))m.remove()});document.body.appendChild(m);return m}
+const NOTE='저장 버튼이 동작하지 않는 화면(예: Claude 안의 미리보기)에서는 이미지를 우클릭 또는 길게 눌러 저장하세요.';
+$('#sOne').addEventListener('click',async()=>{const s=STEPS[curIdx()];$('#sStat').textContent='캡처 중…';
+  try{const b=await capture();const u=URL.createObjectURL(b);
+    modal(`<h3>Step ${s.num} 이미지</h3><p>${NOTE}</p><div class="acts"><a href="${u}" download="${fileName(s)}">PNG 저장</a></div><div class="one"><img src="${u}" alt="Step ${s.num} 스크린샷"></div>`);$('#sStat').textContent='';}
+  catch(e){$('#sStat').textContent='캡처 실패: '+e.message}});
+$('#sAll').addEventListener('click',async()=>{const start=location.hash.slice(1);const shots=[];
+  try{for(let i=0;i<STEPS.length;i++){const s=STEPS[i];$('#sStat').textContent=`캡처 중… ${i+1}/${STEPS.length}`;show(s.id);await sleep(500);shots.push({s,b:await capture()})}
+    let zipLink='';if(window.JSZip){const z=new JSZip();shots.forEach(x=>z.file(fileName(x.s),x.b));const zb=await z.generateAsync({type:'blob'});zipLink=`<a href="${URL.createObjectURL(zb)}" download="STEP01-17_스크린샷.zip">ZIP으로 전체 저장</a>`}
+    modal(`<h3>Step 1~17 스크린샷 (${shots.length}장)</h3><p>Step 13~14는 한 장입니다. 썸네일을 누르면 원본 크기로 열리거나 저장됩니다. ${NOTE}</p><div class="acts">${zipLink}</div><div class="gal">${shots.map(x=>{const u=URL.createObjectURL(x.b);return `<a href="${u}" download="${fileName(x.s)}" target="_blank"><img src="${u}" alt="Step ${x.s.num}"><span>Step ${x.s.num}. ${x.s.title}</span></a>`}).join('')}</div>`);
+    $('#sStat').textContent='';}
+  catch(e){$('#sStat').textContent='캡처 실패: '+e.message}
+  finally{location.hash=start||STEPS[0].id;show(location.hash.slice(1))}});
 show(location.hash.slice(1)||STEPS[0].id);
 </script>
 </body>
