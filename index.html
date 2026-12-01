@@ -290,14 +290,22 @@ async function capture(){if(!window.html2canvas)throw new Error('캡처 라이�
 function modal(inner){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box">${inner}<div class="acts"><button class="sec" data-close>닫기</button></div></div>`;
   m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close'))m.remove()});document.body.appendChild(m);return m}
 const NOTE='저장 버튼이 동작하지 않는 화면(예: Claude 안의 미리보기)에서는 이미지를 우클릭 또는 길게 눌러 저장하세요.';
+let DL=null;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+const BLOBS=[];
+async function saveFile(name,blob,btn){
+  if(DL){try{await DL.save({filename:name,data:blob});if(btn)btn.textContent='저장됨 ✓'}catch(e){if(btn)btn.textContent=e&&e.code==='declined'?'저장 취소됨':'저장할 수 없음 (이미지를 우클릭해 저장)'}return}
+  if(window.claude&&window.claude.use){if(btn)btn.textContent='이 화면에서는 저장할 수 없음 (이미지를 우클릭해 저장)';return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();if(btn)btn.textContent='저장됨 ✓'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(!b)return;const x=BLOBS[+b.dataset.save];saveFile(x.name,x.blob,b)});
+const reg=(name,blob)=>BLOBS.push({name,blob})-1;
 $('#sOne').addEventListener('click',async()=>{const s=STEPS[curIdx()];$('#sStat').textContent='캡처 중…';
-  try{const b=await capture();const u=URL.createObjectURL(b);
-    modal(`<h3>Step ${s.num} 이미지</h3><p>${NOTE}</p><div class="acts"><a href="${u}" download="${fileName(s)}">PNG 저장</a></div><div class="one"><img src="${u}" alt="Step ${s.num} 스크린샷"></div>`);$('#sStat').textContent='';}
+  try{const b=await capture();const u=URL.createObjectURL(b);const i=reg(fileName(s),b);
+    modal(`<h3>Step ${s.num} 이미지</h3><p>${NOTE}</p><div class="acts"><button data-save="${i}">PNG 저장</button></div><div class="one"><img src="${u}" alt="Step ${s.num} 스크린샷"></div>`);$('#sStat').textContent='';}
   catch(e){$('#sStat').textContent='캡처 실패: '+e.message}});
 $('#sAll').addEventListener('click',async()=>{const start=location.hash.slice(1);const shots=[];
   try{for(let i=0;i<STEPS.length;i++){const s=STEPS[i];$('#sStat').textContent=`캡처 중… ${i+1}/${STEPS.length}`;show(s.id);await sleep(500);shots.push({s,b:await capture()})}
-    let zipLink='';if(window.JSZip){const z=new JSZip();shots.forEach(x=>z.file(fileName(x.s),x.b));const zb=await z.generateAsync({type:'blob'});zipLink=`<a href="${URL.createObjectURL(zb)}" download="STEP01-17_스크린샷.zip">ZIP으로 전체 저장</a>`}
-    modal(`<h3>Step 1~17 스크린샷 (${shots.length}장)</h3><p>Step 13~14는 한 장입니다. 썸네일을 누르면 원본 크기로 열리거나 저장됩니다. ${NOTE}</p><div class="acts">${zipLink}</div><div class="gal">${shots.map(x=>{const u=URL.createObjectURL(x.b);return `<a href="${u}" download="${fileName(x.s)}" target="_blank"><img src="${u}" alt="Step ${x.s.num}"><span>Step ${x.s.num}. ${x.s.title}</span></a>`}).join('')}</div>`);
+    let zipBtn='';if(window.JSZip){const z=new JSZip();shots.forEach(x=>z.file(fileName(x.s),x.b));const zb=await z.generateAsync({type:'blob'});zipBtn=`<button data-save="${reg('STEP01-17_스크린샷.zip',zb)}">ZIP으로 전체 저장</button>`}
+    modal(`<h3>Step 1~17 스크린샷 (${shots.length}장)</h3><p>Step 13~14는 한 장입니다. 각 이미지 아래 버튼으로 한 장씩 저장할 수도 있습니다. ${NOTE}</p><div class="acts">${zipBtn}</div><div class="gal">${shots.map(x=>{const u=URL.createObjectURL(x.b);const i=reg(fileName(x.s),x.b);return `<a href="javascript:void 0" data-save="${i}"><img src="${u}" alt="Step ${x.s.num}"><span>Step ${x.s.num}. ${x.s.title} · 저장</span></a>`}).join('')}</div>`);
     $('#sStat').textContent='';}
   catch(e){$('#sStat').textContent='캡처 실패: '+e.message}
   finally{location.hash=start||STEPS[0].id;show(location.hash.slice(1))}});
